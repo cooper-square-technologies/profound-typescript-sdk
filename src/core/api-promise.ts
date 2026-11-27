@@ -4,6 +4,7 @@ import { type Profound } from '../client';
 
 import { type PromiseOrValue } from '../internal/types';
 import { APIResponseProps, defaultParseResponse } from '../internal/parse';
+import { releaseDeadline } from '../internal/utils/body';
 
 /**
  * A subclass of `Promise` providing additional helper methods
@@ -48,7 +49,11 @@ export class APIPromise<T> extends Promise<T> {
    * to your `tsconfig.json`.
    */
   asResponse(): Promise<Response> {
-    return this.responsePromise.then((p) => p.response);
+    // The caller reads this body at its own pace, so the request deadline stops here.
+    return this.responsePromise.then((p) => {
+      releaseDeadline(p.controller);
+      return p.response;
+    });
   }
 
   /**
@@ -62,7 +67,8 @@ export class APIPromise<T> extends Promise<T> {
    * to your `tsconfig.json`.
    */
   async withResponse(): Promise<{ data: T; response: Response }> {
-    const [data, response] = await Promise.all([this.parse(), this.asResponse()]);
+    // Not `asResponse()`, which would disarm the deadline the body parse runs under.
+    const [data, response] = await Promise.all([this.parse(), this.responsePromise.then((p) => p.response)]);
     return { data, response };
   }
 
@@ -75,12 +81,14 @@ export class APIPromise<T> extends Promise<T> {
 
   override then<TResult1 = T, TResult2 = never>(
     onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null,
+    // biome-ignore lint/suspicious/noExplicitAny: mirrors `Promise`'s own `reason: any`, so `APIPromise` stays substitutable for a `Promise`
     onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null,
   ): Promise<TResult1 | TResult2> {
     return this.parse().then(onfulfilled, onrejected);
   }
 
   override catch<TResult = never>(
+    // biome-ignore lint/suspicious/noExplicitAny: mirrors `Promise`'s own `reason: any`, so `APIPromise` stays substitutable for a `Promise`
     onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null,
   ): Promise<T | TResult> {
     return this.parse().catch(onrejected);
