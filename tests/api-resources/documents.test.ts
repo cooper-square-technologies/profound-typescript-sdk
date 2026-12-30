@@ -32,10 +32,10 @@ describe.concurrent('resource documents', () => {
     async () => {
       const document = await client.documents.list({
         organization_id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
-        q: 'q',
-        sort: 'sort',
         limit: 20,
         next_cursor: 'nextCursor',
+        q: 'q',
+        sort: 'sort',
       });
     },
   );

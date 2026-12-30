@@ -33,7 +33,7 @@ export class Volume extends APIResource {
 
 export interface VolumeOnTheFlyParams {
   /**
-   * phrase_match: all tokens anywhere in the prompt. exact_match: tokens plus the normalized keyword as a contiguous substring.
+   * phrase_match: all tokens anywhere in the prompt. exact_match: tokens plus the normalized keyword as a contiguous substring. Thai, Japanese and Chinese words, which have no spaces, always match as contiguous character sequences; under phrase_match, a keyword typed without spaces behaves like exact_match, and only space-separated words may appear in any order.
    */
   matching_type: 'exact_match' | 'phrase_match';
   /**

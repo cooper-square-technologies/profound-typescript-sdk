@@ -121,6 +121,18 @@ export namespace KnowledgeBaseListResponse {
      * Knowledge base description.
      */
     description?: string | null;
+    /**
+     * Whether the knowledge base syncs its documents to Brand Context.
+     */
+    brand_context_sync?: boolean | null;
+    /**
+     * Categories the knowledge base covers.
+     */
+    category_scope?: 'all' | 'categories' | null;
+    /**
+     * Category IDs when the scope is `categories`.
+     */
+    category_ids?: Array<string> | null;
   }
 }
 
