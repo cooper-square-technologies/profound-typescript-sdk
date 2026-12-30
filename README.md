@@ -1,8 +1,8 @@
-# profound
+# Profound
 
-This library provides convenient access to the profound REST API from TypeScript or JavaScript.
+This library provides convenient access to the Profound REST API from TypeScript or JavaScript.
 
-The full API of this library can be found in [api.md](./api.md).
+The REST API documentation can be found on [docs.tryprofound.com](https://docs.tryprofound.com). The full API of this library can be found in [api.md](./api.md).
 
 <br />
 
@@ -17,6 +17,8 @@ The full API of this library can be found in [api.md](./api.md).
 - [Client Options](#client-options)
 - [Request Options](#request-options)
 - [Retries and Timeouts](#retries-and-timeouts)
+- [Raw responses](#raw-responses)
+- [Undocumented requests](#undocumented-requests)
 - [Helpers](#helpers)
 - [Logging](#logging)
 - [Requirements](#requirements)
@@ -76,8 +78,8 @@ Pass credentials to the generated client constructor. Environment variables are 
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `accessToken` | `string \| provider` | - | Credential for the BearerAuth scheme. Defaults to PROFOUND_ACCESS_TOKEN. |
-| `apiKey` | `string \| provider` | - | Credential for the APIKeyHeader scheme. Defaults to PROFOUND_API_KEY. |
+| `accessToken` | `string \| AuthTokenProvider \| null` | - | Credential for the BearerAuth scheme. Defaults to PROFOUND_ACCESS_TOKEN. |
+| `apiKey` | `string \| AuthTokenProvider \| null` | - | Credential for the APIKeyHeader scheme. Defaults to PROFOUND_API_KEY. |
 
 Declared schemes:
 
@@ -103,7 +105,7 @@ try {
 }
 ```
 
-Documented error statuses: `422`.
+Documented error statuses: `400`, `403`, `404`, `410`, `422`, `503`.
 
 <br />
 
@@ -123,8 +125,8 @@ const client = new Profound({
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `accessToken` | `string \| AuthTokenProvider` | `process.env["PROFOUND_ACCESS_TOKEN"]` | Credential for the BearerAuth scheme. |
-| `apiKey` | `string \| AuthTokenProvider` | `process.env["PROFOUND_API_KEY"]` | Credential for the APIKeyHeader scheme. |
+| `accessToken` | `string \| AuthTokenProvider \| null` | `process.env["PROFOUND_ACCESS_TOKEN"]` | Credential for the BearerAuth scheme. |
+| `apiKey` | `string \| AuthTokenProvider \| null` | `process.env["PROFOUND_API_KEY"]` | Credential for the APIKeyHeader scheme. |
 | `environment` | `Environment` | - | Select one of the configured API environments. |
 | `baseURL` | `string \| null` | `process.env["PROFOUND_BASE_URL"]` | Override the default API base URL. Pass `null` when selecting a configured environment. |
 | `timeout` | `number` | `60000` | Maximum time in milliseconds to wait for a response before aborting a request. |
@@ -133,8 +135,8 @@ const client = new Profound({
 | `defaultQuery` | `Record<string, string \| undefined>` | - | Query parameters sent with every request. |
 | `fetchOptions` | `RequestInit` | - | Additional fetch options sent with every request. |
 | `fetch` | `Fetch` | - | Custom fetch implementation. |
-| `logLevel` | `"off" \| "error" \| "warn" \| "info" \| "debug" \| null` | `process.env["PROFOUND_LOG"]` | Controls request and retry debug logging. |
-| `logger` | `Logger \| null` | `console` | Custom logger implementation. |
+| `logLevel` | `"off" \| "error" \| "warn" \| "info" \| "debug"` | `process.env["PROFOUND_LOG"] ?? "warn"` | Controls request and retry debug logging. `"off"` turns logging off. |
+| `logger` | `Logger` | `console` | Custom logger implementation. |
 
 <br />
 
@@ -159,9 +161,38 @@ Generated clients support request timeouts and retry temporary failures such as 
 
 <br />
 
+## Raw responses
+
+Chain `.withResponse()` onto a call to get the parsed value together with the fetch `Response` it came from:
+
+```ts
+const { data: category, response: httpResponse } = await client.organizations.categories
+  .list()
+  .withResponse();
+console.log(httpResponse.status, httpResponse.headers);
+```
+
+`.asResponse()` returns the `Response` without reading its body, so you can read it yourself, for example as a stream. The request timeout stops applying once it resolves, so a slow body is read at your own pace.
+
+<br />
+
+## Undocumented requests
+
+For an endpoint the SDK has no method for, call the client’s `get`, `post`, `put`, `patch` or `delete` with a path relative to the base URL and a request options object (`body`, `query`, `headers` and the rest). These calls go through the client’s authentication, retries and timeouts:
+
+```ts
+const result = await client.post<{ id: string }>('/undocumented/endpoint', {
+  body: { name: 'value' },
+  query: { dry_run: true },
+});
+```
+
+The type argument names what the response body is parsed as; the SDK does not check it.
+
+<br />
+
 ## Helpers
 
-- Use `.withResponse()` on any request to inspect both parsed data and the raw `Response` object.
 - Every operation returns an `APIPromise`, so you can `await` it directly or chain `.withResponse()`.
 
 <br />
@@ -170,12 +201,13 @@ Generated clients support request timeouts and retry temporary failures such as 
 
 - Set `logLevel: "debug"` to log request URLs, options, response status, response headers, and retry attempts.
 - Pass a custom `logger` to route logs into your own observability pipeline.
-- Set `logLevel: null` to disable environment-driven logging.
+- Set `logLevel: "off"` to turn logging off, whatever `PROFOUND_LOG` says. Without `logLevel`, the client reads that environment variable, then defaults to `"warn"`.
 
 <br />
 
 ## Requirements
 
 - Node.js 20+, a modern browser, or any runtime with `fetch` support
+- TypeScript 5.8+ for type checking, with `moduleResolution` set to `node16` or `nodenext` (from CommonJS or ES modules) or `bundler`
 
 Powered by Scalar.

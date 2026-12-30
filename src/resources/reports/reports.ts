@@ -91,8 +91,8 @@ export class Reports extends APIResource {
    * Get citations for a given category.
    *
    * The ``mentioned`` filter supports ``is true`` and ``is false``. It uses the
-   * latest page analysis available at or before ``end_date``; pages without an
-   * analysis by then are excluded from both values. ``citation_share`` keeps all
+   * latest completed analysis or, if none exists, the latest legacy check,
+   * regardless of ``end_date``. Unchecked URLs match neither value. ``citation_share`` keeps all
    * otherwise eligible citations in its denominator when this filter is used.
    *
    * @param {ReportCitationsParams} body - The request body to send.
@@ -118,6 +118,10 @@ export class Reports extends APIResource {
 
   /**
    * Query visibility report.
+   *
+   * In categories that score share of voice at one brand-hierarchy level, sub-brands below that level have a
+   * share_of_voice of 0. `/v2/reports/visibility` leaves them out and refuses a request that
+   * selects them.
    *
    * @param {ReportVisibilityParams} body - The request body to send.
    * @param {RequestOptions} [options] - Options to apply to the request, such as headers and an abort signal.
@@ -1525,7 +1529,7 @@ export namespace ReportGetBotsReportParams {
 
 export interface ReportQueryFanoutsParams {
   /**
-   * Metrics to return for each row.
+   * fanouts_per_execution: average searches the model issued per answer. total_fanouts: searches issued. share: a query's occurrences over its prompt's total fanouts (requires the query dimension). query_variations: distinct search strings per row (not available with the query dimension).
    * @minItems 1
    */
   metrics: Array<'fanouts_per_execution' | 'total_fanouts' | 'share' | 'query_variations'>;
@@ -2123,18 +2127,22 @@ export interface ReportStreamVisibilityV2Params {
    * YYYY-MM-DD, ET, inclusive
    */
   end_date: string;
-  group_by?: Array<'date' | 'model' | 'topic' | 'region' | 'prompt' | 'persona'>;
+  /**
+   * `tag` returns one row per prompt tag. A prompt counts in every tag it carries, so tag rows must not be added together. Prompts without a tag are left out. Filtering to specific tags returns only those tags; a negated tag filter, or an `or` that mixes tags with other fields, does not limit the tags returned.
+   */
+  group_by?: Array<'date' | 'model' | 'topic' | 'region' | 'prompt' | 'persona' | 'tag'>;
   metrics?: Array<'visibility_score' | 'share_of_voice' | 'average_position'> | null;
   /**
    * @default day
    */
   interval?: 'day' | 'week' | 'month';
   /**
+   * Assets to return when `assets` is not set. Like the dashboard, both leave out sub-brands below the hierarchy level of the category's main brand.
    * @default owned
    */
   scope?: 'owned' | 'all';
   /**
-   * A name (`is`), a list (`in`), or {op,value} with op `is`/`in`/`not_in`.
+   * A name (`is`), a list (`in`), or {op,value} with op `is`/`in`/`not_in`. Every selected asset is returned. A selected sub-brand below the main brand's level has no rank. In categories that count share of voice only at the main brand's level, selecting such a sub-brand gets a 422, because it has no share of its own at that level. `/v1/reports/visibility` gives it a share of 0.
    */
   assets?: string | Array<string> | ReportStreamVisibilityV2Params.EntityFilterClause | null;
   /**
@@ -2239,7 +2247,7 @@ export namespace ReportStreamVisibilityV2Response {
   export interface VisibilityRow {
     asset?: VisibilityRow.Asset | null;
     /**
-     * Asset rank (only when not grouped).
+     * Asset rank among assets at the main brand's hierarchy level (only when not grouped); null for a selected sub-brand below that level.
      */
     rank?: number | null;
     date?: string | null;
@@ -2263,6 +2271,10 @@ export namespace ReportStreamVisibilityV2Response {
      * An ``{id, name}`` reference for a grouped dimension value.
      */
     persona?: VisibilityRow.Persona | null;
+    /**
+     * An ``{id, name}`` reference for a grouped dimension value.
+     */
+    tag?: VisibilityRow.Tag | null;
     visibility_score?: number | null;
     share_of_voice?: number | null;
     average_position?: number | null;
@@ -2299,6 +2311,11 @@ export namespace ReportStreamVisibilityV2Response {
     }
 
     export interface Persona {
+      id?: string | null;
+      name?: string | null;
+    }
+
+    export interface Tag {
       id?: string | null;
       name?: string | null;
     }
@@ -2920,18 +2937,22 @@ export interface ReportQueryVisibilityParams {
    * YYYY-MM-DD, ET, inclusive
    */
   end_date: string;
-  group_by?: Array<'date' | 'model' | 'topic' | 'region' | 'prompt' | 'persona'>;
+  /**
+   * `tag` returns one row per prompt tag. A prompt counts in every tag it carries, so tag rows must not be added together. Prompts without a tag are left out. Filtering to specific tags returns only those tags; a negated tag filter, or an `or` that mixes tags with other fields, does not limit the tags returned.
+   */
+  group_by?: Array<'date' | 'model' | 'topic' | 'region' | 'prompt' | 'persona' | 'tag'>;
   metrics?: Array<'visibility_score' | 'share_of_voice' | 'average_position'> | null;
   /**
    * @default day
    */
   interval?: 'day' | 'week' | 'month';
   /**
+   * Assets to return when `assets` is not set. Like the dashboard, both leave out sub-brands below the hierarchy level of the category's main brand.
    * @default owned
    */
   scope?: 'owned' | 'all';
   /**
-   * A name (`is`), a list (`in`), or {op,value} with op `is`/`in`/`not_in`.
+   * A name (`is`), a list (`in`), or {op,value} with op `is`/`in`/`not_in`. Every selected asset is returned. A selected sub-brand below the main brand's level has no rank. In categories that count share of voice only at the main brand's level, selecting such a sub-brand gets a 422, because it has no share of its own at that level. `/v1/reports/visibility` gives it a share of 0.
    */
   assets?: string | Array<string> | ReportQueryVisibilityParams.EntityFilterClause | null;
   /**
@@ -3037,7 +3058,7 @@ export namespace ReportQueryVisibilityResponse {
   export interface Data {
     asset?: Data.Asset | null;
     /**
-     * Asset rank (only when not grouped).
+     * Asset rank among assets at the main brand's hierarchy level (only when not grouped); null for a selected sub-brand below that level.
      */
     rank?: number | null;
     date?: string | null;
@@ -3061,6 +3082,10 @@ export namespace ReportQueryVisibilityResponse {
      * An ``{id, name}`` reference for a grouped dimension value.
      */
     persona?: Data.Persona | null;
+    /**
+     * An ``{id, name}`` reference for a grouped dimension value.
+     */
+    tag?: Data.Tag | null;
     visibility_score?: number | null;
     share_of_voice?: number | null;
     average_position?: number | null;
@@ -3097,6 +3122,11 @@ export namespace ReportQueryVisibilityResponse {
     }
 
     export interface Persona {
+      id?: string | null;
+      name?: string | null;
+    }
+
+    export interface Tag {
       id?: string | null;
       name?: string | null;
     }
