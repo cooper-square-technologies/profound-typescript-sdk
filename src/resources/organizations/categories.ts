@@ -375,6 +375,7 @@ export interface CategoryPromptsParams {
   analysis_type?: Array<'visibility' | 'sentiment' | 'accuracy'>;
   /**
    * Deprecated. Use analysis_type instead.
+   * @deprecated
    */
   prompt_type?: Array<'visibility' | 'sentiment'>;
   /**
